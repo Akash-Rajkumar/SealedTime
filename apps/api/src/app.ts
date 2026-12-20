@@ -4,12 +4,16 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { ERROR_CODES } from '@sealedtime/contracts';
 import { env } from './lib/env.js';
+import type { SystemPublicKeys } from './lib/keys.js';
 import { logger } from './lib/logger.js';
+import { createSupabaseAuthAdapter, type ApiAuthAdapter } from './lib/supabase.js';
 import { errorHandler } from './middleware/error.js';
 import { createApiRouter } from './routes/index.js';
 
 export interface CreateAppOptions {
   rateLimitMax?: number;
+  authAdapter?: ApiAuthAdapter;
+  getSystemKeys?: () => SystemPublicKeys;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -46,7 +50,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
     next();
   });
 
-  app.use('/api/v1', createApiRouter());
+  const authAdapter = options.authAdapter ?? createSupabaseAuthAdapter();
+  app.use(
+    '/api/v1',
+    createApiRouter({
+      auth: authAdapter,
+      getSystemKeys: options.getSystemKeys,
+    })
+  );
   app.use('/api/v1', (_req, res) => {
     res.status(ERROR_CODES.NOT_FOUND).json({
       ok: false,

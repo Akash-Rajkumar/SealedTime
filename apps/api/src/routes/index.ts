@@ -1,6 +1,14 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { getSystemPublicKeys, type SystemPublicKeys } from '../lib/keys.js';
+import { createSupabaseAuthAdapter, type ApiAuthAdapter } from '../lib/supabase.js';
+import { requireAuth, requireProfile, type AuthenticatedLocals } from '../middleware/auth.js';
 import { notImplementedHandler } from '../middleware/error.js';
+
+export interface ApiRouterDeps {
+  auth?: ApiAuthAdapter;
+  getSystemKeys?: () => SystemPublicKeys;
+}
 
 const publicCopiesLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -18,8 +26,10 @@ const publicCopiesLimiter = rateLimit({
   },
 });
 
-export function createApiRouter(): Router {
+export function createApiRouter(deps: ApiRouterDeps = {}): Router {
   const router = Router();
+  const auth = deps.auth ?? createSupabaseAuthAdapter();
+  const resolveSystemKeys = deps.getSystemKeys ?? (() => getSystemPublicKeys());
 
   // 1
   router.get('/health', (_req, res) => {
@@ -33,11 +43,26 @@ export function createApiRouter(): Router {
   });
 
   // 2
-  router.get('/system/keys', notImplementedHandler);
+  router.get('/system/keys', (_req, res, next) => {
+    try {
+      res.json({
+        ok: true,
+        data: resolveSystemKeys(),
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
   // 3
   router.post('/enroll', notImplementedHandler);
   // 4
-  router.get('/me', notImplementedHandler);
+  router.get('/me', requireAuth(auth), requireProfile(auth), (_req, res) => {
+    const { profile } = res.locals as AuthenticatedLocals;
+    res.json({
+      ok: true,
+      data: profile,
+    });
+  });
   // 5
   router.get('/participants', notImplementedHandler);
   // 6

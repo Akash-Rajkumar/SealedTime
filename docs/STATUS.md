@@ -1,18 +1,19 @@
-# STATUS (updated: 2026-12-20 14:50 IST by Person A)
-H used (A/B): 0.17/0 of 36   Time left (last stated, per person): A 35 h 50 min, B 20-28 h @ H0.17   Contract version: 3.5
-Current phase: P0   Last gate passed: none   Tags: v1.0-core N
+# STATUS (updated: 2026-12-20 20:40 IST by Person A)
+H used (A/B): 1/0 of 36   Time left (last stated, per person): A 35 h; B 20–28 h @ H0.17   Contract version: 3.5
+Current phase: P1   Last gate passed: G0 (merge 59b2730879b4ca676bc8fadf9327774a8b350f9a)   Tags: v1.0-core N
 Cuts applied (from §4.5): none     Tier 2 decision: none
 
 | Phase | State (todo/doing/done) | Owner | Branch | Merged? |
 |---|---|---|---|---|
-| P0 | doing | Person A | PersonA/skeleton | N |
+| P0 | done | Person A | PersonA/skeleton -> main (`59b2730879b4ca676bc8fadf9327774a8b350f9a`) | Y |
+| P1 | doing | Person A | PersonA/p1-foundations | N |
 
-Routes implemented (#): 1   Still 501: 2-44
+Routes implemented (#): 1, 2, 4   Still 501: 3, 5-44
 Pages done: none               Pages shell-only: /, /auth, /app, /app/exams, /app/exams/:id, /app/exams/:id/mission, /app/exams/:id/seal, /app/exams/:id/attack-lab, /app/exams/:id/custody, /app/exams/:id/verify, /app/exams/:id/report, /app/setter/:examId, /app/custodian/:examId, /app/centre/:examId, /app/centre/:examId/offline, /app/centre/:examId/print/:run, /app/centre/:examId/viewer/:run, /verify/:examId, /c/:token, /security, /demo, /app/settings
 Open CCRs: CCR-6 (Q1), CCR-7 (Q3)   Decisions: CCR-1 (Q2), CCR-2 (Q4), CCR-3 (Q6), CCR-4 (Q7a), CCR-5 (Q7b)
 Paper artifacts captured: none Missing: none
-Known issues: UNRESOLVED SPEC (§8.1 route #34 POST /demo/exams/:id/tamper request body truncated after `'event_type' |` in `docs/MASTER_PROMPT.md`); BLOCKED: Q1 (§6.6 seven signature message formats), Q3 (§8.3 route #29 attribution scoring details)             Parking Lot: see below
-Next 3 tasks: 1) Person B reviews `8d1ac3b` and this CCR-1–CCR-5 documentation patch 2) Verify G0 gate criteria and approval (Person A + B) 3) Resolve Q1, Q3, and §8.1 route #34 via CCR before crypto vector freeze / implementation
+Known issues: BLOCKED P1-A (`custody-append core`, Route #6 `POST /exams`, Route #9 `POST /exams/:id/open-collection`, and G1): CCR-6 (Q1 — §6.6 Custody event signature format truncated); UNRESOLVED SPEC (§8.1 route #34 POST /demo/exams/:id/tamper request body truncated after `'event_type' |` in `docs/MASTER_PROMPT.md`); BLOCKED: Q3 (§8.3 route #29 attribution scoring details)             Parking Lot: see below
+Next 3 tasks: 1) Resolve CCR-6 (Q1) §6.6 signature formats and confirm Route #3/#5/#8 clarifications 2) Complete remaining P1-A routes (#3, #5, #6, #7, #8, #9) + custody-append core once CCR-6 is resolved 3) Run G1 gate (`routes 1-9 smoke; crypto tests pass`) with Person B
 
 ## CCRs (per §15.2)
 

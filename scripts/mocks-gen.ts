@@ -1,10 +1,14 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { z } from 'zod';
 import routesContract from '../packages/contracts/routes.json' with { type: 'json' };
 import * as schemas from '../packages/contracts/src/schemas.js';
 
 const MOCKS_DIR = path.resolve('apps/web/src/mocks');
+const PUBLIC_DIR = path.resolve('apps/web/public');
+const require = createRequire(import.meta.url);
 
 interface RouteSchemaPair {
   req?: z.ZodTypeAny;
@@ -201,10 +205,22 @@ export const worker = setupWorker(...handlers);
 await worker.start({ onUnhandledRequest: 'bypass' });
 `;
 
+  fs.mkdirSync(PUBLIC_DIR, { recursive: true });
+  const mswPkgPath = require.resolve('msw/package.json');
+  const mswPkg = JSON.parse(fs.readFileSync(mswPkgPath, 'utf8')) as { bin?: string | Record<string, string> };
+  const binRel = typeof mswPkg.bin === 'string' ? mswPkg.bin : mswPkg.bin?.msw;
+  if (!binRel) {
+    throw new Error('Could not locate msw CLI binary in msw/package.json');
+  }
+  const mswCliPath = path.resolve(path.dirname(mswPkgPath), binRel);
+  execFileSync(process.execPath, [mswCliPath, 'init', PUBLIC_DIR, '--no-save'], { stdio: 'inherit' });
+
   fs.writeFileSync(path.join(MOCKS_DIR, 'fixtures.ts'), fixturesCode, 'utf8');
   fs.writeFileSync(path.join(MOCKS_DIR, 'handlers.ts'), handlersCode, 'utf8');
   fs.writeFileSync(path.join(MOCKS_DIR, 'browser.ts'), browserCode, 'utf8');
-  console.log(`mocks-gen: wrote fixtures.ts, handlers.ts, and browser.ts for ${routesContract.length} routes to ${MOCKS_DIR}`);
+  console.log(
+    `mocks-gen: wrote fixtures.ts, handlers.ts, browser.ts to ${MOCKS_DIR} and mockServiceWorker.js to ${PUBLIC_DIR}`
+  );
 }
 
 main();

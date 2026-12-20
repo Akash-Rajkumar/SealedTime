@@ -1,4 +1,4 @@
-# SEALEDTIME: MASTER PROMPT v3.0 (FROZEN, 36-HOUR BUILD)
+# SEALEDTIME: MASTER PROMPT v3.5 (FROZEN, 36-HOUR BUILD)
 
 > **How to use this file**  
 > 
@@ -398,7 +398,7 @@ openEnvelope(env, my_box_sk) -> plaintext | throws
 
 ## 6.3 Paper encryption
 
-AES-256-GCM, random 12-byte IV, AAD \= UTF-8 of `exam_id`. `ciphertext_b64` \= **`iv(12) || ciphertext || tag(16)`**. Plaintext \= `JSON.stringify(Paper)`.
+AES-256-GCM, random 12-byte IV, AAD \= UTF-8 of `exam_id`. `ciphertext_b64` \= **`iv(12) || ciphertext || tag(16)`**. WebCrypto AES-GCM output already contains ciphertext followed by the 16-byte authentication tag; `ciphertextSha256` hashes raw `IV (12 bytes) || returned encrypted bytes` (hashing the tag exactly once; do not append the tag separately), output lowercase hex (CCR-2). Plaintext \= `JSON.stringify(Paper)`.
 
 ## 6.4 Shamir
 
@@ -410,6 +410,7 @@ AES-256-GCM, random 12-byte IV, AAD \= UTF-8 of `exam_id`. `ciphertext_b64` \= *
 - `canon(q) = NFC(trim(id) + "\n" + trim(section) + "\n" + trim(text) + "\n" + trim(optA) + "\n" + trim(optB) + "\n" + trim(optC) + "\n" + trim(optD))`  
 - `leaf = SHA256(0x00 || salt_bytes || utf8(canon(q)))`; `node = SHA256(0x01 || left || right)`; an odd level **duplicates the last node**.  
 - Leaves in `Paper.questions` order. Root \= hex. Proof \= `{hash, side:'L'|'R'}[]` (side \= the sibling's position).
+- Canonical option IDs are `A`, `B`, `C`, `D`; look up options by ID and reject missing, duplicate, or invalid IDs (CCR-5).
 
 ## 6.6 Signatures (Ed25519 detached via tweetnacl)
 
@@ -466,16 +467,16 @@ merkleProof(leaves, index): Promise<{hash, side}[]> ; verifyProof(leaf, proof, r
 // signing
 sign(messageUtf8, signSkB64): string ; verify(messageUtf8, sigB64, signPubB64): boolean
 msg: { custody, beacon, release, fallback, handoff, relay, report }       // exact strings (§6.6)
-// custody chain
+// custody chain (CCR-1: verifyChain checks ordering, previous-hash links, and recomputed entry hashes; callers verify signatures)
 entryHash(entry): Promise<string> ; verifyChain(entries): Promise<{ valid, brokenAtSeq?, reason? }>
 // fingerprint
 deriveSeed(fpMaster, examId, centreCode, runNo): Promise<Uint8Array>
 fingerprint(seed, paper): Promise<{ question_order, option_orders }>
 scoreObservations(candidate, observations): { score, matched, total }
-// relay (src/relay.ts)
-encodeRelay(p: RelayPayload): string        // 'ST1.' + base64url(JSON)
-decodeRelay(text: string): RelayPayload     // validates prefix, size <= 1200 chars, shape
-// timelock (T2-1 only; src/timelock.ts; throws TimelockUnavailable if the flag is off)
+// relay (src/relay.ts; CCR-4: max 1200 chars including 'ST1.', enforced by encode and decode)
+encodeRelay(p: RelayPayload): string        // 'ST1.' + base64url(JSON), <= 1200 chars incl. 'ST1.'
+decodeRelay(text: string): RelayPayload     // validates prefix, size <= 1200 chars incl. 'ST1.', shape
+// timelock (T2-1 only; src/timelock.ts; CCR-3: xorKeyParts() remains available; timelock operations throw TimelockUnavailable when disabled; real drand stays gated on Spike S1)
 xorKeyParts(a, b): Uint8Array
 roundForTime(unixMs): Promise<{ round, chain_hash }>
 tlockEncryptKeyPart(kb, round): Promise<string>
@@ -494,7 +495,7 @@ wipe(...arrays: Uint8Array[]): void
 
 ```
 RelayPayload = { v:1, exam_id, custodian_id, centre_id, share_sha256, envelope: Envelope, signature }
-text/QR      = "ST1." + base64url(JSON.stringify(RelayPayload))      // <= 1200 chars
+text/QR      = "ST1." + base64url(JSON.stringify(RelayPayload))      // <= 1200 chars including "ST1.", enforced by encode and decode (CCR-4)
 ```
 
 `envelope` wraps the custodian's share to **that centre's** `box_pub`; `signature` \= custodian Ed25519 over the Relay message. The centre verifies with `sign_pub` from the Offline Kit, opens the envelope, checks `share_sha256` against the kit's commitment, rejects duplicates and wrong-centre payloads, then combines k shares.
@@ -1295,7 +1296,7 @@ docs/paper/{outline.md, claims-register.md, figures/, tables/, related-work.md, 
 
 ```
 # STATUS (updated: <date/time> by Person <A|B>)
-H used (A/B): <x>/<y> of 36   Time left (last stated, per person): A <t> h, B <t> h @ <H>   Contract version: 3.0
+H used (A/B): <x>/<y> of 36   Time left (last stated, per person): A <t> h, B <t> h @ <H>   Contract version: 3.5
 Current phase: <P/X id>   Last gate passed: <G/I/X id>   Tags: v1.0-core <Y/N>
 Cuts applied (from §4.5): <list or none>     Tier 2 decision: <none | T2-x GO | NO-GO + reason>
 
@@ -1327,4 +1328,4 @@ Public leak-report page and cases inbox, OSM tile map, Collusion Lab with Tardos
 
 ---
 
-**END OF MASTER PROMPT v3.0.** Owner Agent: acknowledge by replying only with: *"Master prompt v3.0 loaded (36-hour plan). Tell me: 'I'm going to be working as Person A' or 'Person B'."*
+**END OF MASTER PROMPT v3.5.** Owner Agent: acknowledge by replying only with: *"Master prompt v3.5 loaded (36-hour plan). Tell me: 'I'm going to be working as Person A' or 'Person B'."*

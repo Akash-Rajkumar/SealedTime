@@ -31,4 +31,34 @@ describe('API P0 skeleton', () => {
       },
     });
   });
+
+  it('unknown API routes return 404 NOT_FOUND in standard envelope', async () => {
+    const res = await request(app).get('/api/v1/does-not-exist');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      ok: false,
+      error: {
+        code: 'NOT_FOUND',
+        message: 'Route not found.',
+      },
+    });
+  });
+
+  it('rate-limited requests return 429 RATE_LIMITED in standard envelope', async () => {
+    const limitedApp = createApp({ rateLimitMax: 2 });
+    const first = await request(limitedApp).get('/api/v1/health');
+    const second = await request(limitedApp).get('/api/v1/health');
+    const third = await request(limitedApp).get('/api/v1/health');
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(third.status).toBe(429);
+    expect(third.body).toEqual({
+      ok: false,
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many requests, please try again later.',
+      },
+    });
+  });
 });

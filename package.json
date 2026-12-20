@@ -1,0 +1,31 @@
+{
+  "name": "sealedtime",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev --workspace=apps/api\" \"npm run dev --workspace=apps/web\"",
+    "build": "npm run build --workspace=packages/contracts && npm run build --workspace=packages/crypto && npm run build --workspace=apps/api && npm run build --workspace=apps/web",
+    "check": "npm run build --workspace=packages/contracts && npm run lint && npm run typecheck && npm run contract-check",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "contract-check": "tsx scripts/contract-check.ts",
+    "test": "npm run build --workspace=packages/contracts && npm run test --workspaces --if-present",
+    "e2e": "tsx scripts/e2e.ts",
+    "eval": "tsx scripts/eval/index.ts",
+    "purge:mocks": "node -e \"const {execSync}=require('child_process'); const fs=require('fs'); const bash=process.platform==='win32'&&fs.existsSync('C:\\\\Program Files\\\\Git\\\\bin\\\\bash.exe')?'\\\"C:\\\\Program Files\\\\Git\\\\bin\\\\bash.exe\\\"':'bash'; execSync(bash+' scripts/purge-mocks.sh',{stdio:'inherit'})\"",
+    "scan:secrets": "tsx scripts/scan-secrets.ts",
+    "mocks:gen": "tsx scripts/mocks-gen.ts"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "8.76.0",
+    "@typescript-eslint/parser": "8.76.0",
+    "concurrently": "9.2.5",
+    "eslint": "9.39.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

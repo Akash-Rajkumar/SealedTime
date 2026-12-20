@@ -1,0 +1,55 @@
+html,
+body {
+  background-color: #070a12;
+  color: #e6ecff;
+  margin: 0;
+  padding: 0;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --vault-ink: #070a12;
+  --vault-panel: #0d1220;
+  --vault-line: #1e2740;
+  --vault-text: #e6ecff;
+  --vault-muted: #8a94b8;
+  --vault-primary: #7c5cff;
+  --vault-cyan: #22d3ee;
+  --vault-success: #34d399;
+  --vault-warn: #fbbf24;
+  --vault-danger: #f43f5e;
+
+  --background: var(--vault-ink);
+  --foreground: var(--vault-text);
+  --card: var(--vault-panel);
+  --card-foreground: var(--vault-text);
+  --popover: var(--vault-panel);
+  --popover-foreground: var(--vault-text);
+  --primary: var(--vault-primary);
+  --primary-foreground: #ffffff;
+  --secondary: #131a2e;
+  --secondary-foreground: var(--vault-text);
+  --muted: #131a2e;
+  --muted-foreground: var(--vault-muted);
+  --accent: #18213a;
+  --accent-foreground: var(--vault-text);
+  --destructive: var(--vault-danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--vault-line);
+  --input: var(--vault-line);
+  --ring: var(--vault-primary);
+  --radius: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

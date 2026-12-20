@@ -1,0 +1,23 @@
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Env files
+.env
+.env.*
+!.env.example
+
+# Generated mocks (never commit)
+apps/web/src/mocks/
+apps/web/public/mockServiceWorker.js
+
+# Demo & eval outputs
+demo-identities/
+attack-reports/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

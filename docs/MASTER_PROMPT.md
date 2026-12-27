@@ -1,4 +1,4 @@
-# SEALEDTIME: MASTER PROMPT v3.5 (FROZEN, 36-HOUR BUILD)
+# SEALEDTIME: MASTER PROMPT v3.12 (FROZEN, 36-HOUR BUILD)
 
 > **How to use this file**  
 > 
@@ -758,7 +758,7 @@ Legend: `P` \= participant of that exam; `any` \= authenticated with a profile; 
 | 31 | GET | /public/exams/:id/commitment | public | C |  | `Commitment` |
 | 32 | GET | /public/exams/:id/reveal | public (closed) | C |  | `Paper` |
 | 33 | POST | /public/exams/:id/check-question | public | C | `{text}` | `CheckQuestionResult` |
-| 34 | POST | /demo/exams/:id/tamper | authority, DEMO | C | \`{seq, field:'note' | 'event\_type' |
+| 34 | POST | /demo/exams/:id/tamper | authority, DEMO | C | `{seq, field:'note' | 'event_type', value}` | `{tampered:true, seq}` |
 | 35 | POST | /demo/exams/:id/restore | authority, DEMO | C |  | `{restored:true}` |
 | 36 | POST | /demo/exams/:id/set-release-in | authority, DEMO | C | `{seconds}` | `Exam` |
 | 37 | GET | /exams/:id/mission | authority | X |  | `MissionData` |
@@ -852,8 +852,9 @@ Question ids: assigned by the assembler as `q01, q02, ...` in section order then
 
 **Core:**
 
-- **\#3 enroll:** `authority` needs `invite_code === AUTHORITY_INVITE_CODE`. `centre` needs a unique `centre_code`. `lat`/`lng` accepted for centres only (range-checked). One profile per user.  
-- **\#6 create:** `custodian_ids.length === total_n`; `2 ≤ k ≤ n ≤ 5`; `release_at` in the future; assembler \= caller; `timelock_mode` defaults to `beacon` (`drand` only when `VITE_ENABLE_DRAND` and T2-1 is built); generates `fp_master`; appends `exam_created`.  
+- **\#3 enroll:** `authority` needs `invite_code === AUTHORITY_INVITE_CODE`. `centre` needs a unique `centre_code`; `city` is optional for centres; `lat` and `lng` must be provided together or omitted together and range-checked when supplied. Non-centre enrollment requests must reject `centre_code`, `city`, `lat`, or `lng`, and non-centre profiles must not include centre-specific fields. One profile per user (CCR-8).
+- **\#6 create:** `custodian_ids.length === total_n`; `2 ≤ k ≤ n ≤ 5`; `release_at` in the future; assembler \= caller; `timelock_mode` defaults to `beacon` (`drand` only when `VITE_ENABLE_DRAND` and T2-1 is built); generates `fp_master`; appends `exam_created`.
+- **\#8 exam detail:** `ReleaseStatus.seconds_remaining` is `0` whenever `beacon_open` is `true` (including `quorum_override`), otherwise `max(0, ceil((release_at - now) / 1000))`. `RosterEntry.state` uses role-scoped fields with defaults always present (`authority`: `{}`; `setter`: `{ submitted: boolean }`; `custodian`: `{ claimed: boolean, released: boolean }`; `centre`: `{ ciphertext_received: boolean, runs: number }` where `runs` counts `issued` print runs only). `ReleaseStatus.fallback.needed` is total threshold `k`, and `fallback.approvals` is the current approval count (CCR-9).
 - **\#10 submit:** only while `collecting`; one per (setter, section); appends `section_submitted` (subject\_hash \= sha256 of envelope `ct`).  
 - **\#12 seal:** status `collecting`; wrapped\_shares custodians equal the roster; if the exam is `drand`, `timelock` is required, otherwise it must be absent. **The server never receives plaintext, the key, `K_a`, `K_b` or unwrapped shares.** Appends `exam_sealed`.  
 - **\#13 ciphertext:** once sealed; returns `timelock` (public fields; mode `beacon` with null fields by default).  
@@ -864,11 +865,14 @@ Question ids: assigned by the assembler as `q01, q02, ...` in section order then
 - **\#19 mine:** only items addressed to the caller, plus `share_sha256` commitments.  
 - **\#21 runs:** centre only; beacon open else `425`; `run_no = max(existing run_no for this centre) + 1` (max 10); generates `auth_token`; status `issued`, `issued_at = now`; returns `seed_b64`; appends `copy_generated`.  
 - **\#24 custody (client-signed):** allowed `event_type` only: `ciphertext_received`, `beacon_observed`, `key_reconstructed`, `bad_share_detected`, `viewer_opened`, `relay_share_received`, and `report_issued` (authority only). Signature is checked against the actor's `sign_pub`, else `BAD_SIGNATURE`. All other events are server-attested.  
-- **\#26/\#28 handoff:** offer is server-attested; accept requires the `to_id` signature. `code` \= 8 base32 chars; `qr_payload = sealedtime://handoff/<code>`.  
+- **\#26/\#28 handoff:** offer is server-attested; accept requires the `to_id` signature. `code` \= 8 base32 chars; `qr_payload = sealedtime://handoff/<code>`.
+- **\#27 handoff lookup:** public capability-based access (no auth, enrollment, or exam-membership check); rate-limited (`30/min/IP`) with `:code` redacted from request logs; `:code` must match `^[A-Z2-7]{8}$` (no lowercase normalization, else `422 VALIDATION`); unknown well-formed code returns `404` `{ valid: false, message: "Handoff code not found." }`; `offered` and `accepted` handoffs return `200` `{ ok: true, data: Handoff }` with only `Handoff` fields; future expiry/revocation requires a separate approved lifecycle decision and migration (CCR-13).
 - **\#29 attribute:** candidates \= **all** `print_runs` rows (reserved and issued); `identified` if top score ≥ 0.9 **and** (top − second) ≥ 0.2; `no_match` if top \< 0.5; else `ambiguous`; min 3 observations else `VALIDATION`; appends `attribution_run`.  
-- **\#30 close:** status `released`; server recomputes the Merkle root from `reveal` and compares (mismatch means `BAD_SIGNATURE`); stores `reveal_json`; appends `exam_closed`.  
+- **\#30 close:** status `released`; server recomputes the Merkle root from `reveal` and compares (mismatch means `BAD_SIGNATURE`); must successfully persist `reveal_json` before setting `status = 'closed'`; appends `exam_closed`.
+- **\#31 commitment:** public metadata only (never selects or exposes `reveal_json`, `ciphertext_b64`, or `exam_secrets`); `Commitment.revealed = (exam.status === 'closed')` (CCR-10).
+- **\#32 reveal:** public; validate exam UUID before DB access; missing exam returns `404 NOT_FOUND`; existing exam with `status !== 'closed'` returns `409 CONFLICT`; closed exam with null or `paperSchema`-invalid `reveal_json` returns `500 INTERNAL` (never include raw/invalid `reveal_json` in errors or logs, and never select or expose private exam fields); closed exam with valid `reveal_json` returns `200 OK` with the validated `Paper` (CCR-11).
 - **\#33 check-question:** normalise (NFC, trim, collapse whitespace, case-insensitive); return Merkle proof and `root_verified`; before close `not_revealed`.  
-- **\#34-36 demo:** `DEMO_MODE=false` gives `DEMO_DISABLED`. Tamper copies the row to `custody_tamper_backups` then mutates **without** recomputing hashes; restore reverses it. **\#36:** allowed while status ≤ `sealed` (beacon mode); in drand mode only while status is `collecting` or earlier.
+- **\#34-36 demo:** `DEMO_MODE=false` gives `403 DEMO_DISABLED`. Global `authority` role required (no exam-participant or assembler requirement). **\#34:** `{ seq: integer >= 1, field: 'note' | 'event_type', value: non-empty string }` -> `{ tampered: true, seq }`; copies original `custody_entries` row to `custody_tamper_backups` then mutates **without** recomputing hashes; if `(exam_id, seq)` already has a backup, returns `409 CONFLICT` (`"Custody entry already has a tamper backup"`) leaving backup and custody row unchanged. **\#35:** `{ restored: true }`, restoring saved original row(s) from `custody_tamper_backups` and removing backups; if the exam has no backup rows, returns `409 CONFLICT` (`"No custody tamper backup exists for this exam"`) without modifying custody rows (CCR-14). **\#36:** `seconds` must be an integer `>= 0` (`422 VALIDATION`); allowed while status ≤ `sealed` (beacon mode) and while status ≤ `collecting` (drand mode), else `409 CONFLICT` (CCR-12).
 
 **Tier 1:**
 
@@ -1296,7 +1300,7 @@ docs/paper/{outline.md, claims-register.md, figures/, tables/, related-work.md, 
 
 ```
 # STATUS (updated: <date/time> by Person <A|B>)
-H used (A/B): <x>/<y> of 36   Time left (last stated, per person): A <t> h, B <t> h @ <H>   Contract version: 3.5
+H used (A/B): <x>/<y> of 36   Time left (last stated, per person): A <t> h, B <t> h @ <H>   Contract version: 3.7
 Current phase: <P/X id>   Last gate passed: <G/I/X id>   Tags: v1.0-core <Y/N>
 Cuts applied (from §4.5): <list or none>     Tier 2 decision: <none | T2-x GO | NO-GO + reason>
 
@@ -1328,4 +1332,4 @@ Public leak-report page and cases inbox, OSM tile map, Collusion Lab with Tardos
 
 ---
 
-**END OF MASTER PROMPT v3.5.** Owner Agent: acknowledge by replying only with: *"Master prompt v3.5 loaded (36-hour plan). Tell me: 'I'm going to be working as Person A' or 'Person B'."*
+**END OF MASTER PROMPT v3.7.** Owner Agent: acknowledge by replying only with: *"Master prompt v3.7 loaded (36-hour plan). Tell me: 'I'm going to be working as Person A' or 'Person B'."*

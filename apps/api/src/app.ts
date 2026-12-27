@@ -6,14 +6,31 @@ import { ERROR_CODES } from '@sealedtime/contracts';
 import { env } from './lib/env.js';
 import type { SystemPublicKeys } from './lib/keys.js';
 import { logger } from './lib/logger.js';
-import { createSupabaseAuthAdapter, type ApiAuthAdapter } from './lib/supabase.js';
+import {
+  createSupabaseAuthAdapter,
+  createSupabaseExamAdapter,
+  type ApiAuthAdapter,
+  type ApiExamAdapter,
+} from './lib/supabase.js';
 import { errorHandler } from './middleware/error.js';
 import { createApiRouter } from './routes/index.js';
 
 export interface CreateAppOptions {
   rateLimitMax?: number;
+  publicCopiesRateLimitMax?: number;
+  handoffLookupRateLimitMax?: number;
+  demoMode?: boolean;
   authAdapter?: ApiAuthAdapter;
+  examAdapter?: ApiExamAdapter;
   getSystemKeys?: () => SystemPublicKeys;
+  authorityInviteCode?: string;
+  now?: () => Date;
+}
+
+function redactRequestPath(path: string): string {
+  return path
+    .replace(/^(\/api\/v1)?\/public\/copies\/[^/]+/, '$1/public/copies/[REDACTED]')
+    .replace(/^(\/api\/v1)?\/handoffs\/[^/]+/, '$1/handoffs/[REDACTED]');
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -46,16 +63,23 @@ export function createApp(options: CreateAppOptions = {}): Express {
   );
 
   app.use((req, _res, next) => {
-    logger.debug({ method: req.method, path: req.path }, 'request');
+    logger.debug({ method: req.method, path: redactRequestPath(req.path) }, 'request');
     next();
   });
 
   const authAdapter = options.authAdapter ?? createSupabaseAuthAdapter();
+  const examAdapter = options.examAdapter ?? createSupabaseExamAdapter();
   app.use(
     '/api/v1',
     createApiRouter({
       auth: authAdapter,
+      exams: examAdapter,
       getSystemKeys: options.getSystemKeys,
+      authorityInviteCode: options.authorityInviteCode,
+      publicCopiesRateLimitMax: options.publicCopiesRateLimitMax,
+      handoffLookupRateLimitMax: options.handoffLookupRateLimitMax,
+      demoMode: options.demoMode,
+      now: options.now,
     })
   );
   app.use('/api/v1', (_req, res) => {

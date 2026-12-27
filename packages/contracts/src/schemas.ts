@@ -468,12 +468,14 @@ export const checkQuestionRequestSchema = z.object({
   text: z.string().min(1),
 });
 
-// UNRESOLVED SPEC: §8.1 route #34 request body is truncated in docs/MASTER_PROMPT.md
-// (`{seq, field:'note' | 'event_type' |`). Do not invent allowed values or requiredness until resolved via CCR.
-export const demoTamperRequestSchema = z.unknown();
+export const demoTamperRequestSchema = z.object({
+  seq: z.number().int().min(1),
+  field: z.enum(['note', 'event_type']),
+  value: z.string().min(1),
+});
 
 export const demoSetReleaseInRequestSchema = z.object({
-  seconds: z.number().int(),
+  seconds: z.number().int().min(0),
 });
 
 export const confirmRunsRequestSchema = z.object({
@@ -564,6 +566,11 @@ export const handoffCreateResponseSchema = z.object({
 
 export const handoffAcceptResponseSchema = z.object({
   entry: custodyEntrySchema,
+});
+
+export const demoTamperResponseSchema = z.object({
+  tampered: z.literal(true),
+  seq: z.number().int().min(1),
 });
 
 export const demoRestoreResponseSchema = z.object({
